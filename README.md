@@ -102,3 +102,11 @@ Then open **`https://192.168.1.1/rtac3200.html`**.
 No firmware images or third-party binaries are redistributed here; every component keeps its own license.
 
 Not affiliated with ASUS, Broadcom, OpenWrt, Tailscale, AdGuard or the rt-ac3200-openwrt project. Flash at your own risk.
+
+## Disclaimer
+
+This project is shared for educational and personal use, **as is, without warranty of any kind**. Flashing firmware, changing router settings or running these scripts can brick your device, void its warranty, break your internet connection or expose your network if misconfigured. **You use everything here entirely at your own risk.**
+
+The author accepts **no responsibility or liability** for any damage, data loss, downtime, security incident, or misuse arising from this repository or anything derived from it. You are responsible for checking that your use complies with the laws and regulations where you live, and with the terms of your internet provider and of any services you connect to.
+
+Not affiliated with ASUS, Broadcom, OpenWrt, Tailscale, AdGuard or the rt-ac3200-openwrt project. See [LICENSE](LICENSE) for the full terms.
