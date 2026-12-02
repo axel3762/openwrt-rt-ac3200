@@ -91,6 +91,14 @@ Then open **`https://192.168.1.1/rtac3200.html`**.
 - Router backups contain secrets (Wi-Fi key, Tailscale node key, Samba passwords). They're kept on the USB stick, outside the file share, and are excluded by `.gitignore`.
 - No credentials, keys or personal identifiers are stored in this repository. Values you must supply are shown as `<PLACEHOLDERS>`.
 
-## License
+## Credits & licensing
 
-[MIT](LICENSE). OpenWrt, AdGuard Home, Tailscale, ntfy and the other projects used here are under their own licenses.
+* Inspiration: [ImAthanasia/rt-ac3200-openwrt](https://github.com/imathanasia/rt-ac3200-openwrt) by [@ImAthanasia](https://github.com/ImAthanasia) (MIT): a ready-to-flash OpenWrt 25.12 build for this router. The idea of an in-router status page at `/rtac3200.html` comes from there; this repository is an independent implementation.
+* Base: [OpenWrt](https://openwrt.org) (GPL-2.0). Device support for `asus,rt-ac3200` comes from upstream; images are built with the official [Firmware Selector](https://firmware-selector.openwrt.org/?target=bcm53xx%2Fgeneric&id=asus_rt-ac3200).
+* Services: [AdGuard Home](https://github.com/AdguardTeam/AdGuardHome) (GPL-3.0), [Tailscale](https://github.com/tailscale/tailscale) (BSD-3-Clause), [banIP](https://github.com/openwrt/packages/tree/master/net/banip) (GPL-3.0), [Samba](https://www.samba.org) (GPL-3.0), [ntfy](https://github.com/binwiederhier/ntfy) (Apache-2.0 / GPL-2.0), installed from the OpenWrt package feeds.
+* Recovery utility / stock firmware: ASUS. Not included in this repository.
+* This repository's scripts, status page, configs and documentation: [MIT](LICENSE).
+
+No firmware images or third-party binaries are redistributed here; every component keeps its own license.
+
+Not affiliated with ASUS, Broadcom, OpenWrt, Tailscale, AdGuard or the rt-ac3200-openwrt project. Flash at your own risk.
