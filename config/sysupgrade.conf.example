@@ -1,0 +1,9 @@
+# /etc/sysupgrade.conf - extra files kept when flashing new firmware with "Keep settings"
+/etc/adguardhome/
+/etc/crontabs/root
+/etc/samba/
+/etc/tailscale/
+/etc/vnstat.conf
+/root/
+/www/cgi-bin/rtac3200-status
+/www/rtac3200.html

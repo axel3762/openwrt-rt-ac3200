@@ -1,0 +1,234 @@
+#!/bin/sh
+# Data endpoint for the status page /rtac3200.html
+#   (no query)            live stats + clients      (read-only)
+#   ?section=services     service status, cached 30 s (read-only)
+#   ?section=updates      last update-check result  (read-only)
+#   POST ?section=updates start an update CHECK (apk update + list). Never installs anything.
+#   ?section=remind       phone reminders (read-only)
+#   POST ?section=remindsave save reminders (JSON body, strictly validated) -> /root/remind.sh --apply
+#   POST ?section=remindtest send a test push (rate-limited)
+. /usr/share/libubox/jshn.sh
+
+UPD=/tmp/rtac-updates.json
+LOCK=/tmp/rtac-updates.lock
+SVC=/tmp/rtac-services.json
+
+age() { [ -f "$1" ] && echo $(( $(date +%s) - $(date -r "$1" +%s) )) || echo 999999; }
+st() {
+  if [ ! -x "/etc/init.d/$1" ]; then echo missing
+  elif "/etc/init.d/$1" running >/dev/null 2>&1; then echo on
+  else echo off; fi
+}
+RLIST=/root/reminders.txt
+
+# Writes are only accepted as same-site JSON POSTs (blocks other websites from posting here).
+writable() {
+  [ "$REQUEST_METHOD" = POST ] || return 1
+  case "$CONTENT_TYPE" in application/json*) ;; *) return 1 ;; esac
+  if [ -n "$HTTP_ORIGIN" ] && [ -n "$HTTP_HOST" ]; then
+    case "$HTTP_ORIGIN" in "https://$HTTP_HOST"|"http://$HTTP_HOST") ;; *) return 1 ;; esac
+  fi
+  [ "${CONTENT_LENGTH:-0}" -gt 0 ] 2>/dev/null && [ "$CONTENT_LENGTH" -le 4096 ] || return 1
+  BODY=$(head -c "$CONTENT_LENGTH")
+}
+clean() { tr -d '\000-\037\177' | cut -c1-200; }
+remind_json() {
+  json_init
+  json_add_boolean ok 1
+  json_add_string today "$(date +%Y-%m-%d)"
+  json_add_boolean installed "$([ -x /root/remind.sh ] && echo 1 || echo 0)"
+  json_add_string topic "$(cat /root/remind-topic 2>/dev/null)"
+  json_add_string last "$(logread 2>/dev/null | grep 'remind:' | tail -n 1 | sed -E 's/^[A-Za-z]{3} ([A-Za-z]{3}) +([0-9]+) ([0-9]{2}:[0-9]{2}):[0-9]{2} [0-9]{4} .*remind(\[[0-9]+\])?: /\2 \1 \3 - /' | cut -c1-160)"
+  json_add_array reminders
+  [ -f "$RLIST" ] && while read -r on h m rest; do
+    case "$h$m" in ''|*[!0-9]*) continue ;; esac
+    first=${rest%% *}; every=1; start=""; msg=$rest
+    case "$first" in
+      *@[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9])
+        every=${first%@*}; start=${first#*@}; msg=${rest#"$first"}; msg=${msg# }
+        case "$every" in ''|*[!0-9]*) every=1 ;; esac ;;
+    esac
+    json_add_object
+    json_add_boolean on "$([ "$on" = 1 ] && echo 1 || echo 0)"
+    json_add_int h "$h"
+    json_add_int m "$m"
+    json_add_int every "$every"
+    json_add_string start "$start"
+    json_add_string msg "$msg"
+    json_close_object
+  done < "$RLIST"
+  json_close_array
+  json_dump
+}
+fail() { printf '{"ok":false,"error":"%s"}\n' "$1"; exit 0; }
+svc() { json_add_object "$1"; json_add_string state "$2"; json_add_string detail "$3"; json_close_object; }
+
+check_updates() {
+  echo $$ > "$LOCK"
+  if apk update >/dev/null 2>&1; then idx=1; else idx=0; fi
+  cur=$(. /etc/openwrt_release; echo "$DISTRIB_RELEASE")
+  latest=$(wget -qO- -T 20 https://downloads.openwrt.org/.versions.json 2>/dev/null | jsonfilter -e '@.stable_version' 2>/dev/null)
+  RAW=/tmp/rtac-upd.raw; LIST=/tmp/rtac-upd.list
+  apk list --upgradable > "$RAW" 2>/dev/null
+  sed -n 's/^\([^ ]*\) .*upgradable from: \([^]]*\)\].*/\1 \2/p' "$RAW" > "$LIST"
+
+  json_init
+  json_add_int checked "$(date +%s)"
+  json_add_boolean index_ok "$idx"
+  json_add_string fw_current "$cur"
+  json_add_string fw_latest "$latest"
+  json_add_array packages
+  while read -r new old; do
+    name=$(echo "$new" | sed -E 's/-[0-9][^-]*(-r[0-9]+)?$//')
+    case "$name" in
+      kmod-*|kernel|base-files) kind=firmware ;;
+      busybox|libc|musl|procd|procd-*|ubus|ubusd|ubox|libubox*|uci|libuci*|netifd|fstools|mtd|firewall4|nftables*|\
+      dnsmasq*|odhcpd*|odhcp6c|dropbear|wpad*|hostapd*|apk-tools|apk-*|libustream*|ca-bundle|uclient-fetch|jsonfilter|rpcd*|uhttpd*) kind=core ;;
+      *) kind=app ;;
+    esac
+    json_add_object
+    json_add_string name "$name"
+    json_add_string from "${old#"$name"-}"
+    json_add_string to "${new#"$name"-}"
+    json_add_string kind "$kind"
+    json_close_object
+  done < "$LIST"
+  json_close_array
+  json_add_string raw "$(head -c 4000 "$RAW")"
+  json_dump > "$UPD.tmp" && mv "$UPD.tmp" "$UPD"
+  rm -f "$LOCK" "$RAW" "$LIST"
+}
+
+[ "$1" = "__check" ] && { check_updates; exit 0; }
+
+echo "Content-Type: application/json"
+echo "Cache-Control: no-store"
+echo ""
+
+case "$QUERY_STRING" in
+*section=remindsave*)
+  writable || fail "not allowed"
+  NEW="$RLIST.new"; : > "$NEW"; i=0
+  while [ $i -lt 8 ]; do
+    h=$(jsonfilter -s "$BODY" -e "@.r[$i].h" 2>/dev/null)
+    [ -n "$h" ] || break
+    m=$(jsonfilter -s "$BODY" -e "@.r[$i].m" 2>/dev/null)
+    on=$(jsonfilter -s "$BODY" -e "@.r[$i].on" 2>/dev/null)
+    every=$(jsonfilter -s "$BODY" -e "@.r[$i].every" 2>/dev/null)
+    start=$(jsonfilter -s "$BODY" -e "@.r[$i].start" 2>/dev/null)
+    msg=$(jsonfilter -s "$BODY" -e "@.r[$i].msg" 2>/dev/null | clean)
+    case "$h" in [0-9]|1[0-9]|2[0-3]) ;; *) rm -f "$NEW"; fail "bad hour" ;; esac
+    case "$m" in [0-9]|[1-5][0-9]) ;; *) rm -f "$NEW"; fail "bad minute" ;; esac
+    case "$every" in [1-9]|[1-2][0-9]|30) ;; *) every=1 ;; esac
+    case "$start" in
+      [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]) date -d "$start 12:00" >/dev/null 2>&1 || { rm -f "$NEW"; fail "bad date"; } ;;
+      *) start=$(date +%Y-%m-%d) ;;
+    esac
+    [ "$on" = true ] && on=1 || on=0
+    [ -n "$msg" ] || msg="Reminder"
+    printf '%s %s %s %s@%s %s\n' "$on" "$h" "$m" "$every" "$start" "$msg" >> "$NEW"
+    i=$((i+1))
+  done
+  mv "$NEW" "$RLIST"
+  /root/remind.sh --apply
+  logger -t remind "reminders changed from status page ($i)"
+  remind_json
+  exit 0 ;;
+*section=remindtest*)
+  writable || fail "not allowed"
+  [ "$(age /tmp/rtac-remindtest)" -lt 20 ] && fail "wait"
+  touch /tmp/rtac-remindtest
+  msg=$(jsonfilter -s "$BODY" -e '@.msg' 2>/dev/null | clean)
+  /root/remind.sh "Test: ${msg:-Reminder}" </dev/null >/dev/null 2>&1 &
+  echo '{"ok":true}'
+  exit 0 ;;
+*section=remind*)
+  remind_json
+  exit 0 ;;
+*section=services*)
+  if [ "$(age "$SVC")" -lt 30 ]; then cat "$SVC"; exit 0; fi
+  json_init
+  svc luci "$(st uhttpd)" ""
+  svc adguard "$(st adguardhome)" ""
+  ts_ip=$(ip -4 -o addr show tailscale0 2>/dev/null | awk '{print $4}' | cut -d/ -f1)
+  svc tailscale "$(st tailscale)" "$ts_ip"
+  if [ -n "$(wg show interfaces 2>/dev/null)" ]; then
+    svc wireguard on "$(wg show all peers 2>/dev/null | wc -l)"
+  else
+    svc wireguard none ""
+  fi
+  WANDEV=$(uci -q get network.wan.device)
+  if tc qdisc show dev "$WANDEV" 2>/dev/null | grep -q cake; then
+    dl=$(uci -q get sqm.@queue[0].download); ul=$(uci -q get sqm.@queue[0].upload)
+    svc sqm on "$(( ${dl:-0} / 1000 ))/$(( ${ul:-0} / 1000 )) Mbit/s"
+  else
+    svc sqm off ""
+  fi
+  svc ttyd "$(st ttyd)" ""
+  json_dump > "$SVC.tmp" && mv "$SVC.tmp" "$SVC"
+  cat "$SVC"
+  exit 0 ;;
+*section=updates*)
+  running=false
+  [ -f "$LOCK" ] && kill -0 "$(cat "$LOCK")" 2>/dev/null && running=true
+  if [ "$REQUEST_METHOD" = "POST" ] && [ "$running" = false ] && [ "$(age "$UPD")" -gt 120 ]; then
+    "$0" __check </dev/null >/dev/null 2>&1 &
+    running=true
+  fi
+  printf '{"running":%s,"result":%s}\n' "$running" "$(cat "$UPD" 2>/dev/null || echo null)"
+  exit 0 ;;
+esac
+
+# ---- live stats ----
+mem() { awk -v k="$1:" '$1==k{print $2}' /proc/meminfo; }
+read l1 l5 l15 _ < /proc/loadavg
+read up _ < /proc/uptime
+temp=$(cat /sys/class/thermal/thermal_zone0/temp 2>/dev/null)
+usb=$(df -k /mnt/usb 2>/dev/null | awk 'NR==2{print $2" "$3}')
+
+json_init
+json_add_string hostname "$(cat /proc/sys/kernel/hostname)"
+json_add_int temp_mc "${temp:-0}"
+json_add_string load1 "$l1"
+json_add_string load5 "$l5"
+json_add_string load15 "$l15"
+json_add_int cores "$(grep -c ^processor /proc/cpuinfo)"
+json_add_int uptime "${up%.*}"
+json_add_int mem_total "$(mem MemTotal)"
+json_add_int mem_avail "$(mem MemAvailable)"
+json_add_int swap_total "$(mem SwapTotal)"
+json_add_int swap_free "$(mem SwapFree)"
+json_add_int usb_total "${usb%% *}"
+json_add_int usb_used "${usb##* }"
+json_add_string internet "$(cat /tmp/netcheck.state 2>/dev/null || echo unknown)"
+
+STA=/tmp/rtac-sta.$$
+: > "$STA"
+for ifc in $(iw dev 2>/dev/null | awk '/Interface/{print $2}'); do
+  ch=$(iw dev "$ifc" info 2>/dev/null | awk '/channel/{print $2; exit}')
+  [ -n "$ch" ] || continue
+  if [ "$ch" -gt 14 ]; then band=5; else band=2.4; fi
+  iw dev "$ifc" station dump 2>/dev/null | awk -v b="$band" '
+    /^Station/ { if (mac) print mac, b, sig; mac=tolower($2); sig="" }
+    /signal:/  { sig=$2 }
+    END        { if (mac) print mac, b, sig }' >> "$STA"
+done
+NEIGH=$(ip neigh show 2>/dev/null)
+
+json_add_array clients
+[ -f /tmp/dhcp.leases ] && while read -r exp mac ip name _; do
+  mac=$(echo "$mac" | tr 'A-F' 'a-f')
+  w=$(grep "^$mac " "$STA")
+  st=$(echo "$NEIGH" | awk -v ip="$ip" '$1==ip{print $NF; exit}')
+  json_add_object
+  json_add_string name "$name"
+  json_add_string ip "$ip"
+  json_add_string mac "$mac"
+  json_add_string band "$(echo "$w" | awk '{print $2}')"
+  json_add_string signal "$(echo "$w" | awk '{print $3}')"
+  json_add_string neigh "$st"
+  json_close_object
+done < /tmp/dhcp.leases
+json_close_array
+rm -f "$STA"
+json_dump

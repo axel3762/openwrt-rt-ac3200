@@ -1,0 +1,50 @@
+! AdGuard Home - Filters -> Custom filtering rules
+! Example household rules: block selected sites for every device on the network,
+! and stop browsers from bypassing the router's DNS. Remove what you don't need.
+! To lift a block temporarily, put "!" in front of a rule.
+!
+! --- YouTube ---
+||youtube.com^
+||youtu.be^
+||youtube-nocookie.com^
+||youtubekids.com^
+||googlevideo.com^
+||ytimg.com^
+||youtubei.googleapis.com^
+||yt3.ggpht.com^
+! --- Twitch ---
+||twitch.tv^
+||ttvnw.net^
+||jtvnw.net^
+||twitchcdn.net^
+||twitchsvc.net^
+||ext-twitch.tv^
+! --- Chess.com ---
+||chess.com^
+||chesscomfiles.com^
+! --- League of Legends / Riot (also blocks Valorant, TFT) ---
+||leagueoflegends.com^
+||riotgames.com^
+||riotcdn.net^
+||pvp.net^
+||lolesports.com^
+||lolstatic.com^
+||lolusercontent.com^
+! --- TikTok ---
+||tiktok.com^
+||tiktokv.com^
+||tiktokcdn.com^
+||tiktokcdn-us.com^
+||tiktokw.us^
+||ttwstatic.com^
+||musical.ly^
+||muscdn.com^
+||byteoversea.com^
+||ibytedtos.com^
+||ibyteimg.com^
+! --- Stop browser DNS bypass (Firefox DoH canary, iCloud Private Relay) ---
+||use-application-dns.net^$dnsrewrite=NXDOMAIN
+||mozilla.cloudflare-dns.com^
+||firefox.dns.nextdns.io^
+||mask.icloud.com^$dnsrewrite=NXDOMAIN
+||mask-h2.icloud.com^$dnsrewrite=NXDOMAIN

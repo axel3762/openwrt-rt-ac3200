@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>RT-AC3200</title>
+<style>
+  :root {
+    --bg: #f5f5f7; --card: #ffffff; --text: #1d1d1f; --muted: #86868b; --hair: #d2d2d7;
+    --track: #e8e8ed; --blue: #0071e3; --green: #34c759; --orange: #ff9f0a; --red: #ff3b30;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #000000; --card: #1c1c1e; --text: #f5f5f7; --muted: #8e8e93; --hair: #38383a;
+      --track: #2c2c2e; --blue: #2997ff; --green: #30d158; --orange: #ff9f0a; --red: #ff453a;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", "Segoe UI", Roboto, sans-serif;
+    font-size: 17px; line-height: 1.47; letter-spacing: -0.022em;
+    -webkit-font-smoothing: antialiased;
+  }
+  main { max-width: 980px; margin: 0 auto; padding: 64px 22px 80px; }
+
+  .hero { text-align: center; margin-bottom: 48px; }
+  .eyebrow { color: var(--muted); font-size: 17px; font-weight: 600; }
+  h1 { font-size: 56px; line-height: 1.07; font-weight: 700; letter-spacing: -0.005em; margin-top: 6px; }
+  .tagline { font-size: 21px; color: var(--muted); margin-top: 10px; font-weight: 400; }
+  .status-pill {
+    display: inline-flex; align-items: center; gap: 8px; margin-top: 22px;
+    padding: 8px 16px; border-radius: 980px; background: var(--card);
+    font-size: 14px; font-weight: 500; color: var(--muted);
+  }
+  .pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--green); }
+  .pulse.bad { background: var(--red); } .pulse.unknown { background: var(--muted); }
+
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .card { background: var(--card); border-radius: 22px; padding: 28px; }
+  .card.center { text-align: center; display: flex; flex-direction: column; align-items: center; }
+  .card h3 { font-size: 15px; font-weight: 600; color: var(--muted); letter-spacing: -0.01em; }
+
+  .ring { position: relative; width: 132px; height: 132px; margin: 20px 0 14px; }
+  .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  .ring circle { fill: none; stroke-width: 12; }
+  .ring .track { stroke: var(--track); }
+  .ring .fill { stroke: var(--blue); stroke-linecap: round; transition: stroke-dashoffset .8s cubic-bezier(.25,.1,.25,1), stroke .4s; }
+  .ring .num {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    font-size: 30px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums;
+  }
+  .ring .num small { font-size: 16px; font-weight: 500; margin-left: 1px; color: var(--muted); }
+  .detail { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+  .card.wide { grid-column: span 3; display: grid; grid-template-columns: repeat(3, 1fr); padding: 0; }
+  .stat { padding: 26px 28px; }
+  .stat + .stat { border-left: 1px solid var(--hair); }
+  .stat .big { font-size: 34px; font-weight: 600; letter-spacing: -0.02em; margin-top: 4px; font-variant-numeric: tabular-nums; }
+
+  h2 { font-size: 32px; font-weight: 700; letter-spacing: -0.01em; margin: 64px 0 6px; }
+  .section-sub { color: var(--muted); font-size: 17px; margin-bottom: 22px; }
+
+  .list { background: var(--card); border-radius: 22px; padding: 6px 0; }
+  .row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 16px; padding: 14px 28px; position: relative; }
+  .row + .row::before { content: ""; position: absolute; top: 0; left: 72px; right: 0; border-top: 1px solid var(--hair); }
+  .who { display: flex; align-items: center; gap: 16px; min-width: 0; }
+  .icon {
+    width: 30px; height: 30px; border-radius: 8px; flex: none;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--track); color: var(--muted);
+  }
+  .icon.on { background: var(--blue); color: #fff; }
+  .icon.idle { background: var(--orange); color: #fff; }
+  .icon svg { width: 16px; height: 16px; }
+  .name { font-size: 17px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .meta { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .right { text-align: right; }
+  .conn { font-size: 15px; }
+  .row.off .name, .row.off .conn { color: var(--muted); }
+  .bars { display: inline-flex; gap: 2px; align-items: flex-end; height: 12px; margin-left: 8px; vertical-align: -1px; }
+  .bars i { width: 3px; border-radius: 1px; background: var(--track); }
+  .bars i:nth-child(1) { height: 4px; } .bars i:nth-child(2) { height: 7px; }
+  .bars i:nth-child(3) { height: 10px; } .bars i:nth-child(4) { height: 12px; }
+  .bars i.lit { background: var(--text); }
+
+  /* Apps */
+  .apps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .app { background: var(--card); border-radius: 22px; padding: 22px 24px; display: flex; align-items: center; gap: 16px;
+         color: inherit; text-decoration: none; transition: transform .25s cubic-bezier(.25,.1,.25,1), box-shadow .25s; cursor: pointer; border: 0; font: inherit; text-align: left; width: 100%; }
+  .app:hover { transform: scale(1.02); box-shadow: 0 8px 30px rgba(0,0,0,.08); }
+  .appicon { width: 52px; height: 52px; border-radius: 12px; flex: none; display: flex; align-items: center; justify-content: center; color: #fff; }
+  .appicon svg { width: 26px; height: 26px; }
+  .g-blue   { background: linear-gradient(180deg, #3a8dff, #0064e0); }
+  .g-indigo { background: linear-gradient(180deg, #7a73ff, #4b44d6); }
+  .g-teal   { background: linear-gradient(180deg, #4fd1e0, #0a9fb5); }
+  .g-green  { background: linear-gradient(180deg, #4cd964, #1fa83a); }
+  .g-orange { background: linear-gradient(180deg, #ffb340, #ff8a00); }
+  .g-red    { background: linear-gradient(180deg, #ff6b6b, #e0302f); }
+  .g-gray   { background: linear-gradient(180deg, #8e8e93, #5f5f64); }
+  .g-black  { background: linear-gradient(180deg, #3a3a3c, #111113); }
+  .g-cyan   { background: linear-gradient(180deg, #5ac8fa, #1e90d6); }
+  .appname { font-size: 17px; font-weight: 600; }
+  .appstate { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 6px; margin-top: 2px; }
+  .appstate .d { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); flex: none; }
+  .appstate .d.on { background: var(--green); } .appstate .d.off { background: var(--red); }
+  .appstate .d.none { background: var(--track); }
+
+  /* Software update */
+  .update { background: var(--card); border-radius: 22px; overflow: hidden; }
+  .uphead { display: flex; align-items: center; gap: 20px; padding: 28px; }
+  .uphead .appicon { width: 64px; height: 64px; border-radius: 15px; }
+  .uphead .appicon svg { width: 32px; height: 32px; }
+  .uptitle { font-size: 22px; font-weight: 600; letter-spacing: -0.015em; }
+  .upsub { color: var(--muted); font-size: 15px; margin-top: 2px; }
+  .uphead .grow { flex: 1; min-width: 0; }
+  .btn { border: 0; border-radius: 980px; padding: 9px 20px; font: inherit; font-size: 15px; font-weight: 500; cursor: pointer;
+         background: var(--blue); color: #fff; white-space: nowrap; text-decoration: none; display: inline-block; }
+  .btn.ghost { background: transparent; color: var(--blue); padding: 9px 4px; }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .uprow { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; padding: 12px 28px; border-top: 1px solid var(--hair); }
+  .uprow .pkg { font-weight: 500; }
+  .uprow .ver { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .tag { font-size: 12px; color: var(--muted); background: var(--track); border-radius: 980px; padding: 3px 10px; white-space: nowrap; }
+  .upfoot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 28px; border-top: 1px solid var(--hair); }
+  .upfoot .meta { font-size: 13px; }
+  .spinner { width: 16px; height: 16px; border: 2px solid var(--track); border-top-color: var(--blue); border-radius: 50%;
+             display: inline-block; animation: spin .8s linear infinite; vertical-align: -3px; margin-right: 8px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  pre.raw { margin: 0; padding: 16px 28px; font-size: 12px; overflow-x: auto; color: var(--muted); border-top: 1px solid var(--hair); }
+  .toast { position: fixed; left: 50%; bottom: 32px; transform: translateX(-50%) translateY(20px); opacity: 0;
+           background: rgba(29,29,31,.92); color: #fff; padding: 10px 20px; border-radius: 980px; font-size: 14px;
+           transition: all .3s; pointer-events: none; backdrop-filter: blur(10px); }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* Reminders */
+  .g-pink { background: linear-gradient(180deg, #ff6482, #e6325a); }
+  .remrow { display: grid; grid-template-columns: auto 145px 150px 1fr auto; gap: 8px 14px; align-items: center; padding: 12px 28px; border-top: 1px solid var(--hair); }
+  .remrow .msub { grid-column: 2 / 5; grid-row: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; font-size: 13px; color: var(--muted); }
+  .remrow .msub[hidden] { display: none; }
+  .remrow .msub .field { width: auto; font-size: 14px; padding: 5px 10px; }
+  .remrow .mnext { color: var(--text); font-weight: 500; }
+  select.field { -webkit-appearance: none; appearance: none; cursor: pointer; padding-right: 28px;
+    background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+    background-position: calc(100% - 15px) 50%, calc(100% - 10px) 50%; background-size: 5px 5px; background-repeat: no-repeat; }
+  .remrow.dis .mtime, .remrow.dis .mmsg, .remrow.dis .mrep, .remrow.dis .msub { opacity: .45; }
+  .field { font: inherit; font-size: 16px; color: var(--text); background: var(--track); border: 0; border-radius: 10px; padding: 8px 12px; width: 100%; min-width: 0; outline: none; }
+  .field:focus { box-shadow: 0 0 0 3px rgba(0,113,227,.35); }
+  .field.mtime { font-variant-numeric: tabular-nums; }
+  .sw { position: relative; width: 51px; height: 31px; flex: none; display: inline-block; }
+  .sw input { opacity: 0; width: 0; height: 0; position: absolute; }
+  .sw span { position: absolute; inset: 0; border-radius: 31px; background: var(--track); transition: background .25s; cursor: pointer; }
+  .sw span::after { content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.2); transition: transform .25s cubic-bezier(.25,.1,.25,1); }
+  .sw input:checked + span { background: var(--green); }
+  .sw input:checked + span::after { transform: translateX(20px); }
+  .xbtn { border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 22px; line-height: 1; padding: 4px 6px; cursor: pointer; border-radius: 8px; }
+  .xbtn:hover { color: var(--red); }
+  .topic { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; color: var(--text); background: var(--track); border-radius: 6px; padding: 2px 8px; }
+
+  footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 40px; }
+  footer.err { color: var(--red); }
+
+  @media (max-width: 760px) {
+    main { padding-top: 44px; }
+    h1 { font-size: 40px; } .tagline { font-size: 19px; }
+    .grid { grid-template-columns: 1fr 1fr; gap: 14px; }
+    .grid .card.mem { grid-column: span 2; }
+    .meta .mac { display: none; }
+    .row .conn { font-size: 14px; }
+    .card.wide { grid-column: span 2; grid-template-columns: 1fr; }
+    .stat + .stat { border-left: none; border-top: 1px solid var(--hair); }
+    .ring { width: 110px; height: 110px; }
+    .row { padding: 12px 20px; } .row + .row::before { left: 66px; }
+    h2 { font-size: 28px; margin-top: 48px; }
+    .apps { grid-template-columns: 1fr 1fr; gap: 14px; }
+    .app { flex-direction: column; align-items: flex-start; gap: 12px; padding: 18px; }
+    .uphead { flex-wrap: wrap; padding: 22px 20px; } .uphead .grow { flex-basis: calc(100% - 84px); } .uphead .btn { width: 100%; } .uprow, .upfoot { padding-left: 20px; padding-right: 20px; }
+    .remrow { grid-template-columns: auto 1fr 1fr auto; padding: 12px 20px; gap: 10px; } .remrow .sw { grid-column: 1; grid-row: 1; } .remrow .mmsg { grid-column: 2 / 4; grid-row: 1; } .remrow .xbtn { grid-column: 4; grid-row: 1; } .remrow .mtime { grid-column: 1 / 3; grid-row: 2; } .remrow .mrep { grid-column: 3 / 5; grid-row: 2; } .remrow .msub { grid-column: 1 / -1; grid-row: 3; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <section class="hero">
+    <div class="eyebrow">ASUS RT-AC3200 &#xb7; OpenWrt</div>
+    <h1 id="host">Your router.</h1>
+    <p class="tagline" id="tagline">Checking in&#x2026;</p>
+    <div class="status-pill"><span class="pulse unknown" id="pulse"></span><span id="netText">Internet status</span></div>
+  </section>
+
+  <section class="grid">
+    <div class="card center">
+      <h3>Temperature</h3>
+      <div class="ring"><svg viewBox="0 0 132 132"><circle class="track" cx="66" cy="66" r="56"/><circle class="fill" id="tempRing" cx="66" cy="66" r="56"/></svg>
+        <div class="num" id="temp">&#x2013;</div></div>
+      <div class="detail" id="tempSub">&nbsp;</div>
+    </div>
+    <div class="card center">
+      <h3>Processor</h3>
+      <div class="ring"><svg viewBox="0 0 132 132"><circle class="track" cx="66" cy="66" r="56"/><circle class="fill" id="cpuRing" cx="66" cy="66" r="56"/></svg>
+        <div class="num" id="cpu">&#x2013;</div></div>
+      <div class="detail" id="cpuSub">&nbsp;</div>
+    </div>
+    <div class="card center mem">
+      <h3>Memory</h3>
+      <div class="ring"><svg viewBox="0 0 132 132"><circle class="track" cx="66" cy="66" r="56"/><circle class="fill" id="ramRing" cx="66" cy="66" r="56"/></svg>
+        <div class="num" id="ram">&#x2013;</div></div>
+      <div class="detail" id="ramSub">&nbsp;</div>
+    </div>
+
+    <div class="card wide">
+      <div class="stat"><h3>Uptime</h3><div class="big" id="uptime">&#x2013;</div><div class="detail" id="upSub">&nbsp;</div></div>
+      <div class="stat"><h3>Devices online</h3><div class="big" id="online">&#x2013;</div><div class="detail" id="onlineSub">&nbsp;</div></div>
+      <div class="stat"><h3>USB storage</h3><div class="big" id="usb">&#x2013;</div><div class="detail" id="usbSub">&nbsp;</div></div>
+    </div>
+  </section>
+
+  <h2>Apps</h2>
+  <p class="section-sub">Everything your router runs, one tap away.</p>
+  <section class="apps" id="apps"></section>
+
+  <h2>Reminders</h2>
+  <p class="section-sub">Anything you need a nudge for &#x2013; sent to every phone subscribed in ntfy. Keep messages general &#x2013; anyone who knows the topic can read them.</p>
+  <div class="update" id="rem">
+    <div class="uphead">
+      <div class="appicon g-pink"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></div>
+      <div class="grow"><div class="uptitle">Phone reminders</div><div class="upsub" id="remNote">Loading&#x2026;</div></div>
+      <button class="btn" id="remSave" disabled>Save</button>
+    </div>
+    <div id="remList"></div>
+    <div class="upfoot">
+      <span class="meta" id="remTopic"></span>
+      <span><button class="btn ghost" id="remAdd">+ Add reminder</button> <button class="btn ghost" id="remTest">Send test</button></span>
+    </div>
+  </div>
+
+  <h2>Software Update</h2>
+  <p class="section-sub">Checks only when you ask. Nothing is installed automatically.</p>
+  <div class="update" id="update">
+    <div class="uphead">
+      <div class="appicon g-gray"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></div>
+      <div class="grow"><div class="uptitle" id="upTitle">OpenWrt</div><div class="upsub" id="upNote">Not checked yet.</div></div>
+      <button class="btn" id="checkBtn">Check Now</button>
+    </div>
+    <div id="upList"></div>
+    <div class="upfoot" id="upFoot" hidden>
+      <span class="meta" id="upHint"></span>
+      <span><button class="btn ghost" id="openTerm">Open Terminal</button> <button class="btn" id="copyCmd">Copy Update Command</button></span>
+    </div>
+  </div>
+
+  <h2>Devices</h2>
+  <p class="section-sub">Everything that has an address from your router.</p>
+  <div class="list" id="clients"><div class="row"><div class="meta">Loading&#x2026;</div></div></div>
+
+  <footer id="stamp">Updating every 5 seconds</footer>
+  <div class="toast" id="toast"></div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const mb = kb => Math.round(kb / 1024) + ' MB';
+const gb = kb => (kb / 1048576).toFixed(1) + ' GB';
+const ACTIVE = ['REACHABLE', 'DELAY', 'PROBE'];
+const C = 2 * Math.PI * 56;
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+const ICONS = {
+  wifi: '<svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 12.5a1.25 1.25 0 1 1 0 2.5 1.25 1.25 0 0 1 0-2.5Zm0-4a5 5 0 0 1 3.54 1.46l-1.06 1.06a3.5 3.5 0 0 0-4.96 0L4.46 9.96A5 5 0 0 1 8 8.5Zm0-4c2.35 0 4.5.95 6.05 2.5L13 8.05a7 7 0 0 0-9.9 0L1.95 7A8.5 8.5 0 0 1 8 4.5Z"/></svg>',
+  wired: '<svg viewBox="0 0 16 16" fill="currentColor"><path d="M5 1h6v4h2v5h-3v5H6v-5H3V5h2V1Zm1.5 1.5v2.5h3V2.5h-3Z"/></svg>',
+  off: '<svg viewBox="0 0 16 16" fill="currentColor"><circle cx="8" cy="8" r="3"/></svg>'
+};
+
+function setRing(id, frac, color) {
+  const el = $(id);
+  el.style.strokeDasharray = C;
+  el.style.strokeDashoffset = C * (1 - Math.max(0, Math.min(1, frac)));
+  el.style.stroke = color;
+}
+const level = (v, warn, bad) => v < warn ? css('--blue') : v < bad ? css('--orange') : css('--red');
+
+function fmtUptime(s) {
+  const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+  return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m} min`;
+}
+function since(s) {
+  return 'Since ' + new Date(Date.now() - s * 1000).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+}
+
+function clientState(c) {
+  if (c.band) return { cls: 'on', icon: 'wifi', text: `Wi-Fi \u00b7 ${c.band} GHz`, rank: 0 };
+  if (ACTIVE.includes(c.neigh)) return { cls: 'on', icon: 'wired', text: 'Wired', rank: 1 };
+  if (c.neigh === 'STALE') return { cls: 'idle', icon: 'off', text: 'Idle', rank: 2 };
+  return { cls: 'off', icon: 'off', text: 'Offline', rank: 3 };
+}
+function bars(sig) {
+  const n = parseInt(sig, 10);
+  if (isNaN(n)) return '';
+  const lit = n >= -55 ? 4 : n >= -65 ? 3 : n >= -75 ? 2 : 1;
+  return `<span class="bars" title="${n} dBm">${[1,2,3,4].map(i => `<i class="${i <= lit ? 'lit' : ''}"></i>`).join('')}</span>`;
+}
+
+function render(d) {
+  const name = d.hostname || 'RT-AC3200';
+  $('host').textContent = name;
+
+  const net = d.internet;
+  $('pulse').className = 'pulse ' + (net === 'up' ? '' : net === 'down' ? 'bad' : 'unknown');
+  $('netText').textContent = net === 'up' ? 'Internet connected' : net === 'down' ? 'Internet is down' : 'Internet status unknown';
+
+  if (d.temp_mc > 0) {
+    const t = d.temp_mc / 1000;
+    $('temp').innerHTML = `${t.toFixed(0)}<small>\u00b0C</small>`;
+    setRing('tempRing', t / 100, level(t, 70, 85));
+    $('tempSub').textContent = t < 70 ? 'Running cool' : t < 85 ? 'Running warm' : 'Running hot';
+  } else { $('temp').textContent = 'n/a'; setRing('tempRing', 0, css('--blue')); }
+
+  const cores = d.cores || 2, cpu = Math.min(100, parseFloat(d.load1) / cores * 100);
+  $('cpu').innerHTML = `${Math.round(cpu)}<small>%</small>`;
+  setRing('cpuRing', cpu / 100, level(cpu, 70, 90));
+  $('cpuSub').textContent = `Load ${d.load1} \u00b7 ${d.load5} \u00b7 ${d.load15}`;
+
+  const used = d.mem_total - d.mem_avail, rp = used / d.mem_total * 100;
+  $('ram').innerHTML = `${Math.round(rp)}<small>%</small>`;
+  setRing('ramRing', rp / 100, level(rp, 75, 90));
+  $('ramSub').textContent = `${mb(used)} of ${mb(d.mem_total)}`;
+
+  $('uptime').textContent = fmtUptime(d.uptime);
+  $('upSub').textContent = since(d.uptime);
+
+  if (d.usb_total) {
+    $('usb').textContent = gb(d.usb_total - d.usb_used) + ' free';
+    $('usbSub').textContent = `${gb(d.usb_used)} used \u00b7 swap ${mb(d.swap_total - d.swap_free)}`;
+  } else { $('usb').textContent = 'Not mounted'; $('usbSub').textContent = ' '; }
+
+  const list = (d.clients || []).map(c => ({ ...c, st: clientState(c) }))
+    .sort((a, b) => a.st.rank - b.st.rank || (a.name || '~').localeCompare(b.name || '~'));
+  const on = list.filter(c => c.st.cls === 'on');
+  $('online').textContent = on.length;
+  $('onlineSub').textContent =
+    `${on.filter(c => c.band === '5').length} on 5 GHz \u00b7 ${on.filter(c => c.band === '2.4').length} on 2.4 GHz \u00b7 ${on.filter(c => !c.band).length} wired`;
+  $('tagline').textContent = `${on.length} device${on.length === 1 ? '' : 's'} online. Up for ${fmtUptime(d.uptime)}.`;
+
+  $('clients').innerHTML = list.length ? list.map(c => `
+    <div class="row ${c.st.cls === 'off' ? 'off' : ''}">
+      <div class="who">
+        <div class="icon ${c.st.cls}">${ICONS[c.st.icon]}</div>
+        <div style="min-width:0">
+          <div class="name">${esc(c.name && c.name !== '*' ? c.name : 'Unnamed device')}</div>
+          <div class="meta">${esc(c.ip)}<span class="mac"> \u00b7 ${esc(c.mac)}</span></div>
+        </div>
+      </div>
+      <div class="right"><span class="conn">${esc(c.st.text)}</span>${bars(c.signal)}</div>
+    </div>`).join('') : '<div class="row"><div class="meta">No devices yet</div></div>';
+
+  $('stamp').textContent = 'Updated ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  $('stamp').className = '';
+}
+
+async function refresh() {
+  try {
+    const r = await fetch('/cgi-bin/rtac3200-status', { cache: 'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    render(await r.json());
+  } catch (e) {
+    $('stamp').textContent = 'Can\u2019t reach the router right now (' + e.message + ')';
+    $('stamp').className = 'err';
+  }
+}
+refresh();
+setInterval(refresh, 5000);
+
+// ---------- Apps ----------
+const H = location.hostname;
+const LUCI = `https://${H}/cgi-bin/luci`;
+const G = {
+  sliders: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
+  gauge: '<path d="M12 14l4-4"/><path d="M3.5 18a9 9 0 1 1 17 0"/>',
+  chart: '<path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-7"/>',
+  shield: '<path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"/><path d="M9 12l2 2 4-4"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/>',
+  lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  waves: '<path d="M3 8c2.5-2 4.5-2 7 0s4.5 2 7 0 3-1.5 4-1"/><path d="M3 14c2.5-2 4.5-2 7 0s4.5 2 7 0 3-1.5 4-1"/>',
+  term: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M13 15h4"/>',
+  folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/>'
+};
+const APPS = [
+  { key: 'luci',      name: 'LuCI',            g: 'sliders', c: 'g-blue',   url: `${LUCI}/`,                          sub: 'Main web interface' },
+  { key: 'luci',      name: 'Overview',        g: 'gauge',   c: 'g-indigo', url: `${LUCI}/admin/status/overview`,     sub: 'System status' },
+  { key: 'luci',      name: 'Realtime Graphs', g: 'chart',   c: 'g-cyan',   url: `${LUCI}/admin/status/realtime`,     sub: 'Load, traffic, connections' },
+  { key: 'adguard',   name: 'AdGuard Home',    g: 'shield',  c: 'g-green',  url: `http://${H}:8080`,                  sub: 'Ad & tracker blocking' },
+  { key: 'tailscale', name: 'Tailscale',       g: 'globe',   c: 'g-gray',   url: 'https://login.tailscale.com/admin/machines', sub: 'Remote access' },
+  { key: 'wireguard', name: 'WireGuard',       g: 'lock',    c: 'g-red',    url: `${LUCI}/admin/status/wireguard`,    sub: 'VPN' },
+  { key: 'sqm',       name: 'SQM / cake',      g: 'waves',   c: 'g-teal',   url: `${LUCI}/admin/network/sqm`,         sub: 'Traffic shaping' },
+  { key: 'ttyd',      name: 'Terminal',        g: 'term',    c: 'g-black',  url: `http://${H}:7681`,                  sub: 'Shell in the browser' }
+];
+let SVCS = {};
+
+function appState(a) {
+  const s = SVCS[a.key];
+  if (!s) return { d: '', t: a.sub };
+  if (a.key === 'luci') return { d: 'on', t: a.sub };
+  if (s.state === 'missing') return { d: 'none', t: 'Not installed' };
+  if (a.key === 'wireguard') return s.state === 'none' ? { d: 'none', t: 'Not set up yet' } : { d: 'on', t: `Active \u00b7 ${s.detail} peer${s.detail === '1' ? '' : 's'}` };
+  if (s.state === 'off') return { d: 'off', t: a.key === 'sqm' ? 'Not shaping' : 'Stopped' };
+  const extra = { tailscale: s.detail ? `Connected \u00b7 ${s.detail}` : 'Running', sqm: `Shaping \u00b7 ${s.detail}`,
+                  adguard: 'Protecting your network', ttyd: 'Ready' }[a.key];
+  return { d: 'on', t: extra || 'Running' };
+}
+
+function renderApps() {
+  $('apps').innerHTML = APPS.map((a, i) => {
+    const st = appState(a);
+    const inner = `<div class="appicon ${a.c}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${G[a.g]}</svg></div>
+      <div style="min-width:0"><div class="appname">${a.name}</div>
+      <div class="appstate"><span class="d ${st.d}"></span><span>${esc(st.t)}</span></div></div>`;
+    return a.copy ? `<button class="app" data-copy="${i}">${inner}</button>`
+                  : `<a class="app" href="${a.url}" target="_blank" rel="noopener">${inner}</a>`;
+  }).join('');
+  document.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => copy(APPS[b.dataset.copy].copy, 'Share address copied'));
+}
+
+async function refreshServices() {
+  try {
+    const r = await fetch('/cgi-bin/rtac3200-status?section=services', { cache: 'no-store' });
+    if (r.ok) { SVCS = await r.json(); renderApps(); }
+  } catch (e) {}
+}
+
+// ---------- Copy + toast ----------
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 1800); }
+async function copy(text, msg) {
+  try { await navigator.clipboard.writeText(text); }
+  catch (e) { const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
+  toast(msg);
+}
+
+// ---------- Software update ----------
+let UPCMD = '', pollTimer = null;
+function ago(ts) {
+  const s = Math.floor(Date.now() / 1000 - ts);
+  if (s < 60) return 'just now';
+  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
+  return new Date(ts * 1000).toLocaleDateString([], { day: 'numeric', month: 'short' });
+}
+
+function renderUpdates(u) {
+  const btn = $('checkBtn');
+  btn.disabled = u.running;
+  btn.innerHTML = u.running ? '<span class="spinner"></span>Checking\u2026' : 'Check Now';
+  const r = u.result;
+  if (!r) { $('upTitle').textContent = 'OpenWrt'; $('upNote').textContent = u.running ? 'Looking for updates\u2026' : 'Not checked yet.'; return; }
+
+  const fwNew = r.fw_latest && r.fw_latest !== r.fw_current;
+  const pk = r.packages || [];
+  const normal = pk.filter(p => p.kind === 'app'), core = pk.filter(p => p.kind === 'core'), viaFw = pk.filter(p => p.kind === 'firmware');
+  $('upTitle').textContent = `OpenWrt ${r.fw_current}`;
+  let sub;
+  if (!r.index_ok) sub = 'Could not reach the package server. Try again later.';
+  else if (fwNew) sub = `OpenWrt ${r.fw_latest} is available.`;
+  else if (normal.length || core.length) sub = `${normal.length + core.length} update${normal.length + core.length === 1 ? '' : 's'} available.`;
+  else sub = 'Your router is up to date.';
+  $('upNote').textContent = sub + ` Checked ${ago(r.checked)}.`;
+
+  const row = (p, tag) => `<div class="uprow"><div><div class="pkg">${esc(p.name)}</div><div class="ver">${esc(p.from)} &rarr; ${esc(p.to)}</div></div>${tag ? `<span class="tag">${tag}</span>` : '<span></span>'}</div>`;
+  let rows = '';
+  if (fwNew) rows += `<div class="uprow"><div><div class="pkg">Firmware &middot; OpenWrt ${esc(r.fw_latest)}</div>
+      <div class="ver">${esc(r.fw_current)} &rarr; ${esc(r.fw_latest)} &middot; flash manually, see section 14.3</div></div>
+      <a class="btn ghost" href="https://firmware-selector.openwrt.org/?target=bcm53xx%2Fgeneric&id=asus_rt-ac3200" target="_blank" rel="noopener">Get Firmware</a></div>`;
+  const luci = normal.filter(p => p.name.startsWith('luci')), apps = normal.filter(p => !p.name.startsWith('luci'));
+  rows += apps.map(p => row(p, '')).join('');
+  if (luci.length) rows += `<div class="uprow"><div><div class="pkg">Web interface (LuCI)</div><div class="ver">${luci.length} package${luci.length === 1 ? '' : 's'} &middot; ${esc(luci[0].from)} &rarr; ${esc(luci[0].to)}</div></div><span class="tag">Update together</span></div>`;
+  rows += core.map(p => row(p, 'System core &middot; with care')).join('');
+  rows += viaFw.map(p => row(p, 'With next firmware')).join('');
+  if (!pk.length && r.raw && r.raw.trim()) rows += `<pre class="raw">${esc(r.raw)}</pre>`;
+  $('upList').innerHTML = rows;
+
+  UPCMD = normal.length ? `apk update && apk upgrade ${normal.map(p => p.name).join(' ')}` : '';
+  $('upFoot').hidden = !UPCMD;
+  $('upHint').textContent = UPCMD ? 'Copies the safe updates only. Take a backup first, then paste in Terminal.' : '';
+}
+
+async function refreshUpdates(start) {
+  try {
+    const r = await fetch('/cgi-bin/rtac3200-status?section=updates', { method: start ? 'POST' : 'GET', cache: 'no-store' });
+    if (!r.ok) return;
+    const u = await r.json();
+    renderUpdates(u);
+    clearTimeout(pollTimer);
+    if (u.running) pollTimer = setTimeout(() => refreshUpdates(false), 3000);
+  } catch (e) {}
+}
+$('checkBtn').onclick = () => { renderUpdates({ running: true, result: null }); refreshUpdates(true); };
+$('copyCmd').onclick = () => UPCMD && copy(UPCMD, 'Update command copied');
+$('openTerm').onclick = () => window.open(`http://${H}:7681`, '_blank', 'noopener');
+
+// ---------- Reminders ----------
+const REM_MAX = 8;
+let REM = null, remDirty = false;
+const pad = n => String(n).padStart(2, '0');
+
+const REPEATS = [1, 2, 3, 4, 5, 6, 7, 10, 14, 21, 30];
+const dayNum = iso => { const [y, mo, d] = iso.split('-').map(Number); return Math.round(Date.UTC(y, mo - 1, d) / 86400000); };
+const isoOf = n => new Date(n * 86400000).toISOString().slice(0, 10);
+function todayIso() { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
+function nextDue(r) {
+  if (!r.every || r.every <= 1 || !/^\d{4}-\d{2}-\d{2}$/.test(r.start || '')) return '';
+  const now = new Date(), t = dayNum(todayIso()), s = dayNum(r.start);
+  let n = t <= s ? s : s + Math.ceil((t - s) / r.every) * r.every;
+  if (n === t && now.getHours() * 60 + now.getMinutes() >= r.h * 60 + r.m) n += r.every;
+  const days = n - t, d = new Date(isoOf(n) + 'T12:00:00Z');
+  const label = days === 0 ? 'today' : days === 1 ? 'tomorrow' : d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+  return `${label} at ${pad(r.h)}:${pad(r.m)}`;
+}
+function remRow(r) {
+  const every = r.every || 1, start = r.start || todayIso();
+  const opts = REPEATS.map(n => `<option value="${n}" ${n === every ? 'selected' : ''}>${n === 1 ? 'Every day' : `Every ${n} days`}</option>`).join('');
+  return `<div class="remrow ${r.on ? '' : 'dis'}">
+    <label class="sw" title="On / off"><input type="checkbox" class="mon" ${r.on ? 'checked' : ''}><span></span></label>
+    <input class="field mtime" type="time" step="60" value="${pad(r.h)}:${pad(r.m)}" aria-label="Time">
+    <select class="field mrep" aria-label="Repeat">${opts}</select>
+    <input class="field mmsg" type="text" maxlength="80" value="${esc(r.msg)}" placeholder="e.g. Water the plants" aria-label="Message">
+    <button class="xbtn" title="Remove" aria-label="Remove">&times;</button>
+    <div class="msub" ${every > 1 ? '' : 'hidden'}>First time <input class="field mstart" type="date" value="${esc(start)}" aria-label="First date"><span>Next: <span class="mnext"></span></span></div>
+  </div>`;
+}
+function remRowData(row) {
+  const t = row.querySelector('.mtime').value;
+  if (!/^\d{2}:\d{2}/.test(t)) return null;
+  return { on: row.querySelector('.mon').checked, h: +t.slice(0, 2), m: +t.slice(3, 5), every: +row.querySelector('.mrep').value,
+           start: row.querySelector('.mstart').value || todayIso(), msg: row.querySelector('.mmsg').value.trim() };
+}
+function remUpdateRow(row) {
+  const r = remRowData(row), sub = row.querySelector('.msub');
+  sub.hidden = !r || r.every <= 1;
+  row.querySelector('.mnext').textContent = r ? (nextDue(r) || '\u2013') : '\u2013';
+}
+function remSetDirty(d) {
+  remDirty = d;
+  $('remSave').disabled = !d;
+  $('remAdd').disabled = $('remList').querySelectorAll('.remrow').length >= REM_MAX;
+}
+function renderMed() {
+  const m = REM;
+  if (!m || !m.installed || !m.topic) {
+    $('remNote').textContent = 'Reminders are not set up on the router yet.';
+    $('remList').innerHTML = ''; $('remTopic').textContent = '';
+    ['remSave', 'remAdd', 'remTest'].forEach(id => $(id).disabled = true);
+    return;
+  }
+  const rs = m.reminders || [], on = rs.filter(r => r.on);
+  let note = on.length ? `${on.length} active \u00b7 ` + on.map(r => `${pad(r.h)}:${pad(r.m)}${r.every > 1 ? ` (${r.every}d)` : ''}`).join(', ') : 'No active reminders.';
+  if (m.last) note += ` \u00b7 Last: ${m.last}`;
+  $('remNote').textContent = note;
+  $('remList').innerHTML = rs.length ? rs.map(remRow).join('') : '<div class="uprow"><div class="meta">No reminders yet. Tap \u201c+ Add reminder\u201d.</div><span></span></div>';
+  $('remList').querySelectorAll('.remrow').forEach(remUpdateRow);
+  $('remTopic').innerHTML = `Topic <span class="topic">${esc(m.topic)}</span> <button class="btn ghost" id="remCopy">Copy</button>`;
+  $('remCopy').onclick = () => copy(m.topic, 'Topic copied \u2013 paste it in the ntfy app');
+  $('remTest').disabled = false;
+  remSetDirty(false);
+}
+async function loadMed() {
+  if (remDirty) return;
+  try {
+    const r = await fetch('/cgi-bin/rtac3200-status?section=remind', { cache: 'no-store' });
+    if (r.ok) { REM = await r.json(); renderMed(); }
+  } catch (e) { $('remNote').textContent = 'Can\u2019t load reminders right now.'; }
+}
+function collectMed() {
+  const out = [];
+  for (const row of $('remList').querySelectorAll('.remrow')) { const r = remRowData(row); if (!r) return null; out.push(r); }
+  return out.sort((a, b) => a.h * 60 + a.m - (b.h * 60 + b.m));
+}
+async function postMed(section, body) {
+  const r = await fetch('/cgi-bin/rtac3200-status?section=' + section, {
+    method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const j = await r.json();
+  if (j.ok === false) throw new Error(j.error || 'refused');
+  return j;
+}
+$('remList').addEventListener('input', e => {
+  const row = e.target.closest('.remrow');
+  if (row && e.target.classList.contains('mon')) row.classList.toggle('dis', !e.target.checked);
+  if (row) remUpdateRow(row);
+  remSetDirty(true);
+});
+$('remList').addEventListener('change', e => { const row = e.target.closest('.remrow'); if (row) { remUpdateRow(row); remSetDirty(true); } });
+$('remList').addEventListener('click', e => {
+  if (!e.target.classList.contains('xbtn')) return;
+  e.target.closest('.remrow').remove();
+  remSetDirty(true);
+});
+$('remAdd').onclick = () => {
+  if ($('remList').querySelectorAll('.remrow').length >= REM_MAX) return;
+  if (!$('remList').querySelector('.remrow')) $('remList').innerHTML = '';
+  $('remList').insertAdjacentHTML('beforeend', remRow({ on: true, h: 12, m: 0, msg: '' }));
+  remUpdateRow($('remList').lastElementChild);
+  $('remList').lastElementChild.querySelector('.mmsg').focus();
+  remSetDirty(true);
+};
+$('remSave').onclick = async () => {
+  const r = collectMed();
+  if (!r) { toast('Set a time for every reminder'); return; }
+  $('remSave').disabled = true;
+  try { REM = await postMed('remindsave', { r }); remDirty = false; renderMed(); toast('Reminders saved'); }
+  catch (e) { toast('Could not save (' + e.message + ')'); $('remSave').disabled = false; }
+};
+$('remTest').onclick = async () => {
+  const first = $('remList').querySelector('.mmsg');
+  $('remTest').disabled = true;
+  try { await postMed('remindtest', { msg: first ? first.value.trim() : '' }); toast('Test sent \u2013 check your phone'); setTimeout(loadMed, 6000); }
+  catch (e) { toast(e.message === 'wait' ? 'Wait a few seconds between tests' : 'Could not send (' + e.message + ')'); }
+  setTimeout(() => { $('remTest').disabled = false; }, 20000);
+};
+window.addEventListener('beforeunload', e => { if (remDirty) { e.preventDefault(); e.returnValue = ''; } });
+loadMed();
+setInterval(loadMed, 60000);
+
+renderApps();
+refreshServices();
+setInterval(refreshServices, 30000);
+refreshUpdates(false);
+</script>
+</body>
+</html>
